@@ -1,0 +1,60 @@
+name: Release
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            artifact: java2horizon-windows.exe
+            pyinstaller_name: java2horizon
+          - os: macos-latest
+            artifact: java2horizon-macos
+            pyinstaller_name: java2horizon
+          - os: ubuntu-latest
+            artifact: java2horizon-linux
+            pyinstaller_name: java2horizon
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v4
+        with:
+          python-version: '3.12'
+      - name: Install build deps
+        run: pip install -r requirements-build.txt
+      - name: Build binary
+        run: pyinstaller --onefile --name java2horizon java2horizon.py
+      - name: Rename artifact
+        shell: bash
+        run: |
+          if [ "${{ matrix.os }}" = "windows-latest" ]; then
+            mv dist/java2horizon.exe "dist/${{ matrix.artifact }}"
+          else
+            mv dist/java2horizon "dist/${{ matrix.artifact }}"
+          fi
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.artifact }}
+          path: dist/${{ matrix.artifact }}
+
+  release:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Download all artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+      - name: Create release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: artifacts/**/*
+          generate_release_notes: true
