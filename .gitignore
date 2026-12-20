@@ -1,0 +1,7 @@
+__pycache__/
+*.pyc
+*.hmod
+.env
+.DS_Store
+coverage/
+dist/
